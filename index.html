@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DracinFlix - Streaming & Katalog Dracin</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background-color: #0b0c10;
+            color: #ffffff;
+            padding-bottom: 40px;
+        }
+        /* Header & Navigasi */
+        header {
+            background: rgba(20, 22, 29, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 14px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid #1f222e;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .brand {
+            font-size: 1.35rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, #ff4757, #ff6b81);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 0.5px;
+        }
+        .auth-btn {
+            background-color: #ffffff;
+            color: #14161d;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(255,255,255,0.15);
+        }
+        .user-profile {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            background: #1a1d26;
+            padding: 4px 10px 4px 4px;
+            border-radius: 20px;
+            border: 1px solid #2c303e;
+        }
+        .user-avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        .logout-btn {
+            background: none;
+            color: #ff4757;
+            border: none;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-left: 4px;
+        }
+        .search-box {
+            position: relative;
+            width: 100%;
+        }
+        #search-input {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid #262a36;
+            background-color: #161821;
+            color: #fff;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        #search-input:focus {
+            border-color: #ff4757;
+        }
+        /* Tab Filter */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            padding: 12px 16px 0;
+        }
+        .tab-btn {
+            background-color: #161821;
+            color: #a4b0be;
+            border: 1px solid #262a36;
+            padding: 7px 16px;
+            border-radius: 20px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab-btn.active {
+            background-color: #ff4757;
+            color: #ffffff;
+            border-color: #ff4757;
+        }
+        /* Grid Katalog */
+        .catalog-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+            gap: 14px;
+            padding: 14px 16px;
+        }
+        .card {
+            background-color: #14161d;
+            border-radius: 12px;
+            overflow: hidden;
+            cursor: pointer;
+            border: 1px solid #1f222e;
+            transition: transform 0.15s ease;
+        }
+        .card:active {
+            transform: scale(0.96);
+        }
+        .poster-wrapper {
+            position: relative;
+            width: 100%;
+            padding-top: 148%;
+            background-color: #1c1f29;
+        }
+        .poster-wrapper img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .rating-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(11, 12, 16, 0.85);
+            color: #ffd32a;
+            padding: 3px 7px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+        .card-info {
+            padding: 10px;
+        }
+        .card-title {
+            font-size: 0.88rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 4px;
+        }
+        .card-date {
+            font-size: 0.75rem;
+            color: #747d8c;
+        }
+        /* Modal Pemutar & Detail */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0, 0, 0, 0.9);
+            z-index: 200;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .modal-content {
+            background-color: #14161d;
+            border-radius: 20px 20px 0 0;
+            width: 100%;
+            max-width: 540px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 20px;
+            position: relative;
+            border-top: 1px solid #2c303e;
+            animation: slideUp 0.25s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .close-btn {
+            background: #222632;
+            border: none;
+            color: #fff;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 1.2rem;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .video-container {
+            position: relative;
+            width: 100%;
+            padding-top: 56.25%; /* Rasio 16:9 */
+            background-color: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+        .video-container iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        .no-video-msg {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #a4b0be;
+            font-size: 0.85rem;
+            text-align: center;
+            padding: 15px;
+        }
+        .action-row {
+            display: flex;
+            gap: 10px;
+            margin: 12px 0;
+        }
+        .fav-btn {
+            flex: 1;
+            padding: 11px;
+            border-radius: 10px;
+            border: 1px solid #ff4757;
+            background-color: transparent;
+            color: #ff4757;
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .fav-btn.saved {
+            background-color: #ff4757;
+            color: #ffffff;
+        }
+        .modal-overview {
+            font-size: 0.88rem;
+            line-height: 1.6;
+            color: #ced6e0;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-top">
+            <div class="brand">DracinFlix</div>
+            <button id="login-btn" class="auth-btn">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="16" alt="G">
+                Masuk Google
+            </button>
+            <div id="user-profile" class="user-profile">
+                <img id="user-avatar" class="user-avatar" src="" alt="Profil">
+                <span id="user-name" style="font-size: 0.8rem; font-weight: 600;">User</span>
+                <button id="logout-btn" class="logout-btn">Keluar</button>
+            </div>
+        </div>
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="Cari judul drama China...">
+        </div>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" id="tab-explore">Populer</button>
+        <button class="tab-btn" id="tab-favorites">Favoritku</button>
+    </div>
+
+    <main id="catalog" class="catalog-grid"></main>
+
+    <!-- Modal Pemutar & Detail Drama -->
+    <div id="detail-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 id="modal-title" style="font-size: 1.15rem; margin-bottom: 4px;">Judul Drama</h2>
+                    <p id="modal-meta" style="font-size: 0.8rem; color: #ffd32a;">★ 0.0 | Tahun</p>
+                </div>
+                <button class="close-btn" id="close-modal">&times;</button>
+            </div>
+
+            <div class="video-container" id="video-wrapper">
+                <!-- Video YouTube Embed akan dimuat di sini -->
+            </div>
+
+            <div class="action-row">
+                <button id="fav-btn" class="fav-btn">+ Simpan ke Favorit</button>
+            </div>
+
+            <p class="modal-overview" id="modal-overview">Sinopsis drama...</p>
+        </div>
+    </div>
+
+      <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // ==========================================
+        // 1. ISI KONFIGURASI API KAMU DI SINI
+        // ==========================================
+        const TMDB_API_KEY = 'MASUKKAN_API_KEY_TMDB_KAMU';
+        
+        const firebaseConfig = {
+            apiKey: "API_KEY_FIREBASE_KAMU",
+            authDomain: "PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "PROJECT_ID",
+            storageBucket: "PROJECT_ID.appspot.com",
+            messagingSenderId: "SENDER_ID",
+            appId: "APP_ID"
+        };
+
+        // Inisialisasi Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+        const provider = new GoogleAuthProvider();
+
+        // Variabel Global
+        const BASE_URL = 'https://api.themoviedb.org/3';
+        const IMG_URL = 'https://image.tmdb.org/t/p/w500';
+        let currentUser = null;
+        let userFavorites = {};
+        let currentDrama = null;
+        let activeTab = 'explore';
+
+        // Elemen DOM
+        const catalogEl = document.getElementById('catalog');
+        const searchInput = document.getElementById('search-input');
+        const modal = document.getElementById('detail-modal');
+        const videoWrapper = document.getElementById('video-wrapper');
+        const favBtn = document.getElementById('fav-btn');
+        const tabExplore = document.getElementById('tab-explore');
+        const tabFavorites = document.getElementById('tab-favorites');
+
+        // ==========================================
+        // 2. SISTEM LOGIN GOOGLE & DATABASE FAVORIT
+        // ==========================================
+        document.getElementById('login-btn').addEventListener('click', () => {
+            signInWithPopup(auth, provider).catch(err => alert("Gagal login: " + err.message));
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => signOut(auth));
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                document.getElementById('login-btn').style.display = 'none';
+                document.getElementById('user-profile').style.display = 'flex';
+                document.getElementById('user-avatar').src = user.photoURL || 'https://via.placeholder.com/30';
+                document.getElementById('user-name').textContent = user.displayName.split(' ')[0];
+
+                // Pantau daftar favorit user secara real-time
+                const favRef = ref(db, `users/${user.uid}/favorites`);
+                onValue(favRef, (snapshot) => {
+                    userFavorites = snapshot.val() || {};
+                    updateFavButtonUI();
+                    if (activeTab === 'favorites') {
+                        renderCatalog(Object.values(userFavorites));
+                    }
+                });
+            } else {
+                document.getElementById('login-btn').style.display = 'flex';
+                document.getElementById('user-profile').style.display = 'none';
+                userFavorites = {};
+                if (activeTab === 'favorites') {
+                    catalogEl.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #a4b0be; padding: 30px;">Silakan login Google untuk melihat drama favoritmu.</p>';
+                }
+            }
+        });
+
+        // Tombol Simpan / Hapus Favorit
+        favBtn.addEventListener('click', () => {
+            if (!currentUser) {
+                alert("Masuk dengan akun Google dulu untuk menyimpan favorit!");
+                return;
+            }
+            if (!currentDrama) return;
+
+            const itemRef = ref(db, `users/${currentUser.uid}/favorites/${currentDrama.id}`);
+            if (userFavorites[currentDrama.id]) {
+                remove(itemRef);
+            } else {
+                set(itemRef, {
+                    id: currentDrama.id,
+                    name: currentDrama.name,
+                    poster_path: currentDrama.poster_path || '',
+                    vote_average: currentDrama.vote_average || 0,
+                    first_air_date: currentDrama.first_air_date || '',
+                    overview: currentDrama.overview || ''
+                });
+            }
+        });
+
+        function updateFavButtonUI() {
+            if (currentDrama && userFavorites[currentDrama.id]) {
+                favBtn.textContent = "✓ Tersimpan di Favorit";
+                favBtn.classList.add('saved');
+            } else {
+                favBtn.textContent = "+ Simpan ke Favorit";
+                favBtn.classList.remove('saved');
+            }
+        }
+
+        // ==========================================
+        // 3. AMBIL DATA DRACIN & TRAILER DARI TMDB
+        // ==========================================
+        async function fetchDracin(query = '') {
+            catalogEl.innerHTML = '<p style="grid-column: 1/-1; text-align: center; padding: 20px;">Memuat katalog dracin...</p>';
+            
+            const url = query.trim() !== ''
+                ? `${BASE_URL}/search/tv?api_key=${TMDB_API_KEY}&language=id-ID&query=${encodeURIComponent(query)}`
+                : `${BASE_URL}/discover/tv?api_key=${TMDB_API_KEY}&with_origin_country=CN&sort_by=popularity.desc&language=id-ID`;
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                let results = data.results || [];
+                if (query.trim() !== '') {
+                    results = results.filter(item => item.origin_country && item.origin_country.includes('CN'));
+                }
+                renderCatalog(results);
+            } catch (err) {
+                catalogEl.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #ff4757;">Gagal memuat data. Periksa API Key TMDB kamu.</p>';
+            }
+        }
+
+        async function loadTrailer(tvId) {
+            videoWrapper.innerHTML = '<div class="no-video-msg">Mencari video trailer...</div>';
+            try {
+                // Cari trailer bahasa Inggris atau China (karena bahasa Indonesia jarang ada trailernya di TMDB)
+                const res = await fetch(`${BASE_URL}/tv/${tvId}/videos?api_key=${TMDB_API_KEY}`);
+                const data = await res.json();
+                const trailer = (data.results || []).find(v => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'));
+
+                if (trailer) {
+                    videoWrapper.innerHTML = `<iframe src="https://www.youtube.com/embed/${trailer.key}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+                } else {
+                    videoWrapper.innerHTML = '<div class="no-video-msg">Trailer resmi belum tersedia untuk judul ini.</div>';
+                }
+            } catch (err) {
+                videoWrapper.innerHTML = '<div class="no-video-msg">Gagal memuat video.</div>';
+            }
+        }
+
+        function renderCatalog(dramas) {
+            catalogEl.innerHTML = '';
+            if (dramas.length === 0) {
+                catalogEl.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #a4b0be; padding: 30px;">Tidak ada drama ditemukan.</p>';
+                return;
+            }
+
+            dramas.forEach(drama => {
+                const poster = drama.poster_path ? `${IMG_URL}${drama.poster_path}` : 'https://via.placeholder.com/500x750?text=No+Poster';
+                const rating = drama.vote_average ? Number(drama.vote_average).toFixed(1) : 'N/A';
+                const year = drama.first_air_date ? drama.first_air_date.split('-')[0] : '-';
+
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="poster-wrapper">
+                        <img src="${poster}" alt="${drama.name}" loading="lazy">
+                        <span class="rating-badge">★ ${rating}</span>
+                    </div>
+                    <div class="card-info">
+                        <div class="card-title">${drama.name}</div>
+                        <div class="card-date">${year}</div>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => {
+                    currentDrama = drama;
+                    document.getElementById('modal-title').textContent = drama.name;
+                    document.getElementById('modal-meta').textContent = `★ ${rating} | Rilis: ${drama.first_air_date || '-'}`;
+                    document.getElementById('modal-overview').textContent = drama.overview || 'Sinopsis bahasa Indonesia belum tersedia untuk drama ini.';
+                    updateFavButtonUI();
+                    modal.style.display = 'flex';
+                    loadTrailer(drama.id);
+                });
+
+                catalogEl.appendChild(card);
+            });
+        }
+
+        // Navigasi Tab
+        tabExplore.addEventListener('click', () => {
+            activeTab = 'explore';
+            tabExplore.classList.add('active');
+            tabFavorites.classList.remove('active');
+            fetchDracin(searchInput.value);
+        });
+
+        tabFavorites.addEventListener('click', () => {
+            activeTab = 'favorites';
+            tabFavorites.classList.add('active');
+            tabExplore.classList.remove('active');
+            if (!currentUser) {
+                catalogEl.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #a4b0be; padding: 30px;">Silakan login Google untuk melihat drama favoritmu.</p>';
+            } else {
+                renderCatalog(Object.values(userFavorites));
+            }
+        });
+
+        // Pencarian
+        let typingTimer;
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => {
+                if (activeTab !== 'explore') {
+                    activeTab = 'explore';
+                    tabExplore.classList.add('active');
+                    tabFavorites.classList.remove('active');
+                }
+                fetchDracin(e.target.value);
+            }, 500);
+        });
+
+        // Tutup Modal & Hentikan Video
+        function closeDetailModal() {
+            modal.style.display = 'none';
+            videoWrapper.innerHTML = ''; // Hentikan pemutaran YouTube saat ditutup
+        }
+
+        document.getElementById('close-modal').addEventListener('click', closeDetailModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeDetailModal();
+        });
+
+        // Mulai Aplikasi
+        fetchDracin();
+    </script>
+</body>
+</html>
