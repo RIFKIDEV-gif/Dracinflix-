@@ -17,7 +17,7 @@
             color: #ffffff;
             padding-bottom: 40px;
         }
-        /* Header & Navigasi */        
+        /* Header & Navigasi */
         header {
             background: rgba(20, 22, 29, 0.95);
             backdrop-filter: blur(10px);
@@ -333,27 +333,26 @@
         import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         // ==========================================
-        // 1. ISI KONFIGURASI API KAMU DI SINI
+        // 1. KONFIGURASI API TMDB & FIREBASE
         // ==========================================
         const TMDB_API_KEY = 'a3d507e9c29e023a6d8849c68165ec1e';
-
+        
         const firebaseConfig = {
             apiKey: "AIzaSyAUDuwesSGJrcNQWgn3tw7dvKWdQI88bdw",
             authDomain: "dracin-flix.firebaseapp.com",
-            databaseURL: "https://PROJECT_ID-default-rtdb.firebaseio.com",
+            databaseURL: "https://dracin-flix-default-rtdb.asia-southeast1.firebasedatabase.app/",
             projectId: "dracin-flix",
             storageBucket: "dracin-flix.firebasestorage.app",
             messagingSenderId: "322879586588",
-            appId: "1:322879586588:web:21bed9bc3a80e3c73f3ad9"
+            appId: "1:322879586588:web:21bed9bc3a80e3c73f3ad9",
+            measurementId: "G-85P4T7HZ4M"
         };
 
-        // Inisialisasi Firebase
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getDatabase(app);
         const provider = new GoogleAuthProvider();
 
-        // Variabel Global
         const BASE_URL = 'https://api.themoviedb.org/3';
         const IMG_URL = 'https://image.tmdb.org/t/p/w500';
         let currentUser = null;
@@ -361,7 +360,6 @@
         let currentDrama = null;
         let activeTab = 'explore';
 
-        // Elemen DOM
         const catalogEl = document.getElementById('catalog');
         const searchInput = document.getElementById('search-input');
         const modal = document.getElementById('detail-modal');
@@ -387,7 +385,6 @@
                 document.getElementById('user-avatar').src = user.photoURL || 'https://via.placeholder.com/30';
                 document.getElementById('user-name').textContent = user.displayName.split(' ')[0];
 
-                // Pantau daftar favorit user secara real-time
                 const favRef = ref(db, `users/${user.uid}/favorites`);
                 onValue(favRef, (snapshot) => {
                     userFavorites = snapshot.val() || {};
@@ -406,7 +403,6 @@
             }
         });
 
-        // Tombol Simpan / Hapus Favorit
         favBtn.addEventListener('click', () => {
             if (!currentUser) {
                 alert("Masuk dengan akun Google dulu untuk menyimpan favorit!");
@@ -440,40 +436,66 @@
         }
 
         // ==========================================
-        // 3. AMBIL DATA DRACIN & TRAILER DARI TMDB
+        // 3. FUNGSI TERJEMAHAN OTOMATIS KE INDONESIA
+        // ==========================================
+        async function translateToIndo(text) {
+            if (!text) return 'Sinopsis belum tersedia.';
+            try {
+                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=id&dt=t&q=${encodeURIComponent(text)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                return data[0].map(item => item[0]).join('');
+            } catch (e) {
+                return text;
+            }
+        }
+
+        // ==========================================
+        // 4. AMBIL DRACIN POPULER (JUDUL ALFABET & SINOPSIS INDO)
         // ==========================================
         async function fetchDracin(query = '') {
             catalogEl.innerHTML = '<p style="grid-column: 1/-1; text-align: center; padding: 20px;">Memuat katalog dracin...</p>';
             
             const url = query.trim() !== ''
-                ? `${BASE_URL}/search/tv?api_key=${TMDB_API_KEY}&language=id-ID&query=${encodeURIComponent(query)}`
-                : `${BASE_URL}/discover/tv?api_key=${TMDB_API_KEY}&with_origin_country=CN&sort_by=popularity.desc&language=id-ID`;
+                ? `${BASE_URL}/search/tv?api_key=${TMDB_API_KEY}&language=en-US&query=${encodeURIComponent(query)}`
+                : `${BASE_URL}/discover/tv?api_key=${TMDB_API_KEY}&with_origin_country=CN&without_genres=16,10764,10767&sort_by=vote_count.desc&language=en-US`;
 
             try {
                 const res = await fetch(url);
                 const data = await res.json();
                 let results = data.results || [];
+                
                 if (query.trim() !== '') {
                     results = results.filter(item => item.origin_country && item.origin_country.includes('CN'));
                 }
+
+                results = results.filter(item => /[a-zA-Z]/.test(item.name));
+
                 renderCatalog(results);
             } catch (err) {
-                catalogEl.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #ff4757;">Gagal memuat data. Periksa API Key TMDB kamu.</p>';
+                catalogEl.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #ff4757;">Gagal memuat data.</p>';
             }
         }
 
-        async function loadTrailer(tvId) {
+        async function loadTrailer(tvId, dramaTitle) {
             videoWrapper.innerHTML = '<div class="no-video-msg">Mencari video trailer...</div>';
             try {
-                // Cari trailer bahasa Inggris atau China (karena bahasa Indonesia jarang ada trailernya di TMDB)
                 const res = await fetch(`${BASE_URL}/tv/${tvId}/videos?api_key=${TMDB_API_KEY}`);
                 const data = await res.json();
-                const trailer = (data.results || []).find(v => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'));
+                const trailer = (data.results || []).find(v => v.site === 'YouTube');
 
                 if (trailer) {
                     videoWrapper.innerHTML = `<iframe src="https://www.youtube.com/embed/${trailer.key}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
                 } else {
-                    videoWrapper.innerHTML = '<div class="no-video-msg">Trailer resmi belum tersedia untuk judul ini.</div>';
+                    const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(dramaTitle + ' sub indo episode 1')}`;
+                    videoWrapper.innerHTML = `
+                        <div class="no-video-msg" style="flex-direction: column; gap: 10px;">
+                            <span>Video embed tidak tersedia di database.</span>
+                            <a href="${ytSearchUrl}" target="_blank" style="background: #ff4757; color: #fff; padding: 8px 14px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 0.8rem;">
+                                Cari "${dramaTitle} Sub Indo" di YouTube
+                            </a>
+                        </div>
+                    `;
                 }
             } catch (err) {
                 videoWrapper.innerHTML = '<div class="no-video-msg">Gagal memuat video.</div>';
@@ -505,21 +527,26 @@
                     </div>
                 `;
 
-                card.addEventListener('click', () => {
+                card.addEventListener('click', async () => {
                     currentDrama = drama;
                     document.getElementById('modal-title').textContent = drama.name;
                     document.getElementById('modal-meta').textContent = `★ ${rating} | Rilis: ${drama.first_air_date || '-'}`;
-                    document.getElementById('modal-overview').textContent = drama.overview || 'Sinopsis bahasa Indonesia belum tersedia untuk drama ini.';
+                    
+                    const overviewEl = document.getElementById('modal-overview');
+                    overviewEl.textContent = 'Menerjemahkan sinopsis ke Bahasa Indonesia...';
+                    
                     updateFavButtonUI();
                     modal.style.display = 'flex';
-                    loadTrailer(drama.id);
+                    loadTrailer(drama.id, drama.name);
+
+                    const indoOverview = await translateToIndo(drama.overview);
+                    overviewEl.textContent = indoOverview;
                 });
 
                 catalogEl.appendChild(card);
             });
         }
 
-        // Navigasi Tab
         tabExplore.addEventListener('click', () => {
             activeTab = 'explore';
             tabExplore.classList.add('active');
@@ -538,7 +565,6 @@
             }
         });
 
-        // Pencarian
         let typingTimer;
         searchInput.addEventListener('input', (e) => {
             clearTimeout(typingTimer);
@@ -552,10 +578,9 @@
             }, 500);
         });
 
-        // Tutup Modal & Hentikan Video
         function closeDetailModal() {
             modal.style.display = 'none';
-            videoWrapper.innerHTML = ''; // Hentikan pemutaran YouTube saat ditutup
+            videoWrapper.innerHTML = '';
         }
 
         document.getElementById('close-modal').addEventListener('click', closeDetailModal);
@@ -563,7 +588,6 @@
             if (e.target === modal) closeDetailModal();
         });
 
-        // Mulai Aplikasi
         fetchDracin();
     </script>
 </body>
